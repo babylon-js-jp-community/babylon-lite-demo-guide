@@ -34,6 +34,8 @@ body {
   font-family: var(--font-body);
   font-size: 15.5px;
   line-height: 1.95;
+  /* 折り返せない長い語（識別子・ファイル名など）が箱を突き破るのを防ぐ最後の砦 */
+  overflow-wrap: break-word;
 }
 a { color: var(--ocean-deep); }
 a:focus-visible, button:focus-visible { outline: 3px solid var(--sepia); outline-offset: 2px; border-radius: 4px; }
@@ -125,9 +127,13 @@ p { margin: 0 0 16px; }
 pre.mermaid {
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
   padding: 18px 12px; margin: 20px 0;
-  display: flex; justify-content: center; overflow-x: auto;
+  display: flex; overflow-x: auto;
   font-family: var(--font-code); font-size: 13px; color: var(--ink-soft);
 }
+/* 中央寄せは justify-content ではなく margin:auto で行う。
+   justify-content:center は図が箱より広いとき左側のはみ出しがスクロールで
+   到達できなくなり、図の左半分が永久に見えなくなる。 */
+pre.mermaid > svg { margin: auto; max-width: 100%; height: auto; }
 pre.code {
   font-family: var(--font-code); font-size: 13px; line-height: 1.75;
   background: var(--stage); color: #EDE3D2;
@@ -138,6 +144,7 @@ pre.code .kw { color: #E0B45A; }
 pre.code .st { color: #97C46A; }
 code.inline { font-family: var(--font-code); font-size: .88em; background: #E7DDC7; border-radius: 5px; padding: 1px 7px; }
 
+.tablescroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 18px 0; }
 th { background: #EBE1CC; text-align: left; font-weight: 700; }
 th, td { padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -157,14 +164,25 @@ figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-so
 .tsw i { width: 13px; height: 13px; border-radius: 3px; display: inline-block; }
 
 @media (max-width: 920px) {
-  .layout { grid-template-columns: 1fr; gap: 26px; padding-top: 20px; }
-  nav.toc { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0; }
+  /* minmax(0, 1fr) + nav.toc の min-width:0 が必須。
+     素の 1fr は「中身の min-content 以上」を暗黙の下限に持つため、横並びになった
+     目次リンクの合計幅（約1900px）まで列が広がり、同じ列にいる main もろとも
+     画面幅を突き破って本文が切れる。 */
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 26px; padding-top: 20px; }
+  nav.toc { position: sticky; top: 0; z-index: 10; min-width: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0; }
+  /* 横長の図を画面幅に収めると 13.5px の文字が 3〜4px まで潰れて読めなくなる。
+     モバイルでは縮小せず原寸のまま、箱の中を横スクロールさせて読ませる。 */
+  pre.mermaid > svg { max-width: none; flex: none; }
   nav.toc .toc-title { display: none; }
   nav.toc .links { display: flex; overflow-x: auto; gap: 4px; padding-bottom: 4px; }
   nav.toc a { white-space: nowrap; }
-  .hero-inner { grid-template-columns: 1fr; }
-  .cubes { grid-template-columns: repeat(4, 72px); }
-  .grid2, .grid3 { grid-template-columns: 1fr; }
+  .hero-inner { grid-template-columns: minmax(0, 1fr); }
+  .hero-inner > *, .grid2 > *, .grid3 > * { min-width: 0; }
+  /* 320px 級の端末でも溢れないよう、上限つきの伸縮トラックにする。
+     SVG は width 属性の実寸ではなくトラック幅に合わせる。 */
+  .cubes { grid-template-columns: repeat(4, minmax(0, 72px)); }
+  .cubes svg { width: 100%; height: auto; }
+  .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cubes svg { animation: none; }
@@ -245,6 +263,7 @@ figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-so
   <h2><svg viewBox="0 0 24 22" width="24" aria-hidden="true"><polygon points="12,3 22,9 12,15 2,9" fill="var(--sepia)"/><polygon points="2,9 12,15 12,20 2,14" fill="var(--sepia-deep)"/><polygon points="22,9 12,15 12,20 22,14" fill="#63431A"/></svg>あそびかた</h2>
   <p class="lede">コードを読む前に、まず地図をぐりぐり動かすのが近道です。マップ探索と、1体だけ動かせる斥候（スカウト）がいます。</p>
   <div class="callout"><b>🎮 ブラウザで遊ぶ</b><p><a href="https://babylonjs.com/lite-demos/demo-freeciv.html" target="_blank" rel="noopener">babylonjs.com のライブデモを開く →</a>（WebGPU 対応ブラウザが必要です。初回はタイルセットの読み込みに少し時間がかかります）</p></div>
+  <div class="tablescroll">
   <table>
     <tr><th style="width:42%">操作</th><th>すること</th></tr>
     <tr><td>ドラッグ</td><td>地図をスクロール（パン）</td></tr>
@@ -254,6 +273,7 @@ figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-so
     <tr><td><kbd>N</kbd></td><td>昼 ⇄ 夜 の切り替え（5秒かけてなめらかに）</td></tr>
     <tr><td>ミニマップをクリック／ドラッグ</td><td>その場所へ表示を移動</td></tr>
   </table>
+  </div>
   <div class="callout ocean"><b>🏙️ 首都は「Babylon」</b><p>生成される世界の中心には、必ず首都 <b>Babylon</b>（人口5）が置かれます。「Babylon 5 へのオマージュ」というコメント付き。起動時のカメラは、この首都に寄って始まります。ほかにも Carthage・Paris・Kyoto が固定配置され、残りは自動で名付けられます。</p></div>
 </section>
 
@@ -368,6 +388,7 @@ isoCentre(x, y) = [ (x - y) * <span class="st">48</span>,   <span class="cm">// 
   <h2><svg viewBox="0 0 24 22" width="24" aria-hidden="true"><polygon points="12,3 22,9 12,15 2,9" fill="var(--desert)"/><polygon points="2,9 12,15 12,20 2,14" fill="var(--desert-deep)"/><polygon points="22,9 12,15 12,20 22,14" fill="#6E552C"/></svg>レイヤーで描く</h2>
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/freeciv/tilemap.ts" target="_blank" rel="noopener"><code class="inline">tilemap.ts</code></a>（368行）。生成された世界を、正しい順でタイル絵に置き換えていきます。</p>
   <p>描画は<b>奥から手前へ</b>（<code class="inline">x+y</code> の昇順＝画家のアルゴリズム）。1マスは、複数レイヤーにまたがる絵の積み重ねとして表現されます。</p>
+  <div class="tablescroll">
   <table>
     <tr><th class="num">順</th><th>レイヤー</th><th>内容</th></tr>
     <tr><td class="num">0〜1</td><td>ocean / water / coast</td><td>深海・浅瀬・きらめく水面・海岸線</td></tr>
@@ -376,6 +397,7 @@ isoCentre(x, y) = [ (x - y) * <span class="st">48</span>,   <span class="cm">// 
     <tr><td class="num">10〜12</td><td>city / unit / animals</td><td>都市・ユニット・野生動物（足元を接地）</td></tr>
     <tr><td class="num">15</td><td>highlight</td><td>ホバー中のタイル強調枠</td></tr>
   </table>
+  </div>
   <div class="callout desert"><b>🧵 境目をなめらかに（Freeciv の技）</b><p>ただ地形ごとに絵を置くだけでは、海と陸の境がカクカクします。そこで <b>CELL_CORNER</b>：浅瀬のタイルを<b>4つの角セル</b>に割り、各角で出会う3マスが陸か水かを見て、境界専用の絵を選ぶ。森・丘・山は <b>CELL_WHOLE の“マッチ”方式</b>で、4辺の隣が同じ地形かをビットにして、輪郭のつながった絵を選びます。道路は「つながっている方向ごとに1枚ずつ」重ね描き。<b>本物の Freeciv と同じタイリング規則</b>を再現しています。</p></div>
 </section>
 
@@ -401,12 +423,14 @@ isoCentre(x, y) = [ (x - y) * <span class="st">48</span>,   <span class="cm">// 
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/freeciv/pick.ts" target="_blank" rel="noopener"><code class="inline">pick.ts</code></a> と <a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/freeciv/commandfx.ts" target="_blank" rel="noopener"><code class="inline">commandfx.ts</code></a>。操作に“手ごたえ”を返す、ゲームフィールの層です。</p>
   <p>マウスを乗せると、<code class="inline">pick.ts</code> がそのタイルに<b>水色の枠</b>を置き、地形・資源・改良・川/道・座標をまとめた<b>ツールチップ</b>を出します（3Dのピッキング機能ではなく、座標計算だけで実現）。斥候を選んで行き先をクリックすると、<code class="inline">freeciv.ts</code> の<b>ダイクストラ経路探索</b>（道の上は移動コスト <code class="inline">1/3</code> に割引）が最短路を求め、斥候がそこへ歩き出します。</p>
   <p>その瞬間の視覚フィードバックが <code class="inline">commandfx.ts</code>。すべて WGSL シェーダで1枚の板に描かれます。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>演出</th><th>中身</th></tr>
     <tr><td>目的地のリング</td><td>暖色の<b>点線（マーチングアンツ）</b>が回転（7本の破線が流れる）</td></tr>
     <tr><td>クリックのさざ波</td><td>淡いシアンの<b>ピング（波紋）</b>が広がって <code class="inline">520ms</code> で消える（同時5つまで）</td></tr>
     <tr><td>選択中の斥候</td><td>（ここではなく）ユニット自身の明滅で表現</td></tr>
   </table>
+  </div>
 </section>
 
 <section id="fog">
@@ -462,6 +486,7 @@ isoCentre(x, y) = [ (x - y) * <span class="st">48</span>,   <span class="cm">// 
   <p class="ch">第17章</p>
   <h2><svg viewBox="0 0 24 22" width="24" aria-hidden="true"><polygon points="12,3 22,9 12,15 2,9" fill="var(--stage)"/><polygon points="2,9 12,15 12,20 2,14" fill="#4A463E"/><polygon points="22,9 12,15 12,20 22,14" fill="var(--grass)"/></svg>ファイル一覧（全19ファイル）</h2>
   <p class="lede">コードリーディングのおともに。行数は <code class="inline">master</code> ブランチのソース実測値です。<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/freeciv.ts" target="_blank" rel="noopener"><code class="inline">freeciv.ts</code></a> が最大で、合計およそ4,342行。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>ファイル</th><th style="width:12%">行数</th><th>やくわり</th></tr>
     <tr class="gh"><td colspan="3" style="background:var(--stage); color:#EDE3D2">エントリ</td></tr>
@@ -489,6 +514,7 @@ isoCentre(x, y) = [ (x - y) * <span class="st">48</span>,   <span class="cm">// 
     <tr><td><a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/freeciv/water.ts" target="_blank" rel="noopener"><code class="inline">water.ts</code></a></td><td class="num">120</td><td>海タイルの水面のさざなみ（GPU コースティック）</td></tr>
     <tr><td><a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/freeciv/vignette.ts" target="_blank" rel="noopener"><code class="inline">vignette.ts</code></a></td><td class="num">93</td><td>画面四隅の周辺減光（背景の余白を隠す）</td></tr>
   </table>
+  </div>
   <p style="font-size:13px;color:var(--ink-soft)">行数は <code class="inline">master</code> ブランチ（2026年時点）のソース実測値です。合計およそ4,342行（19ファイル）。</p>
 </section>
 
@@ -534,6 +560,17 @@ try {
     try { await document.fonts.ready; } catch (_) {}
   }
   await mermaid.run({ querySelector: 'pre.mermaid' });
+  // mermaid は SVG に width="100%" と style="max-width:○○px" を直接書き込む。
+  // このままだと狭い画面で図が丸ごと縮小され、13.5px の文字が3〜4pxまで潰れて読めない。
+  // viewBox の原寸を width/height に戻し、「縮めるか横スクロールさせるか」は CSS に委ねる。
+  // （flowchart の useMaxWidth:false は mermaid 11 では効かないため、ここで打ち消す）
+  for (const svg of document.querySelectorAll('pre.mermaid > svg')) {
+    const vb = svg.viewBox.baseVal;
+    if (!vb || !vb.width) continue;
+    svg.style.removeProperty('max-width');
+    svg.setAttribute('width', Math.ceil(vb.width));
+    svg.setAttribute('height', Math.ceil(vb.height));
+  }
 } catch (e) {
   console.error('mermaid の読み込みに失敗しました（オフラインの可能性）:', e);
 }

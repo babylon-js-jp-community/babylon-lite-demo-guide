@@ -34,6 +34,8 @@ body {
   font-family: var(--font-body);
   font-size: 15.5px;
   line-height: 1.95;
+  /* 折り返せない長い語（識別子・ファイル名など）が箱を突き破るのを防ぐ最後の砦 */
+  overflow-wrap: break-word;
 }
 a { color: var(--red-deep); }
 a:focus-visible, button:focus-visible { outline: 3px solid var(--fire); outline-offset: 2px; border-radius: 4px; }
@@ -126,9 +128,13 @@ p { margin: 0 0 16px; }
 pre.mermaid {
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
   padding: 18px 12px; margin: 20px 0;
-  display: flex; justify-content: center; overflow-x: auto;
+  display: flex; overflow-x: auto;
   font-family: var(--font-code); font-size: 13px; color: var(--ink-soft);
 }
+/* 中央寄せは justify-content ではなく margin:auto で行う。
+   justify-content:center は図が箱より広いとき左側のはみ出しがスクロールで
+   到達できなくなり、図の左半分が永久に見えなくなる。 */
+pre.mermaid > svg { margin: auto; max-width: 100%; height: auto; }
 pre.code {
   font-family: var(--font-code); font-size: 13px; line-height: 1.75;
   background: var(--stage); color: #EAE0D6;
@@ -139,6 +145,7 @@ pre.code .kw { color: #E9A24E; }
 pre.code .st { color: #9FC46A; }
 code.inline { font-family: var(--font-code); font-size: .88em; background: #E7DED3; border-radius: 5px; padding: 1px 7px; }
 
+.tablescroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 18px 0; }
 th { background: #EAE1D6; text-align: left; font-weight: 700; }
 th, td { padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -154,14 +161,25 @@ figure.fig { background: var(--panel); border: 1px solid var(--line); border-rad
 figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-soft); margin-top: 10px; line-height: 1.75; padding: 0 12px; }
 
 @media (max-width: 920px) {
-  .layout { grid-template-columns: 1fr; gap: 26px; padding-top: 20px; }
-  nav.toc { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0; }
+  /* minmax(0, 1fr) + nav.toc の min-width:0 が必須。
+     素の 1fr は「中身の min-content 以上」を暗黙の下限に持つため、横並びになった
+     目次リンクの合計幅（約1900px）まで列が広がり、同じ列にいる main もろとも
+     画面幅を突き破って本文が切れる。 */
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 26px; padding-top: 20px; }
+  nav.toc { position: sticky; top: 0; z-index: 10; min-width: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0; }
+  /* 横長の図を画面幅に収めると 13.5px の文字が 3〜4px まで潰れて読めなくなる。
+     モバイルでは縮小せず原寸のまま、箱の中を横スクロールさせて読ませる。 */
+  pre.mermaid > svg { max-width: none; flex: none; }
   nav.toc .toc-title { display: none; }
   nav.toc .links { display: flex; overflow-x: auto; gap: 4px; padding-bottom: 4px; }
   nav.toc a { white-space: nowrap; }
-  .hero-inner { grid-template-columns: 1fr; }
-  .cubes { grid-template-columns: repeat(4, 56px); }
-  .grid2, .grid3 { grid-template-columns: 1fr; }
+  .hero-inner { grid-template-columns: minmax(0, 1fr); }
+  .hero-inner > *, .grid2 > *, .grid3 > * { min-width: 0; }
+  /* 320px 級の端末でも溢れないよう、上限つきの伸縮トラックにする。
+     SVG は width 属性の実寸ではなくトラック幅に合わせる。 */
+  .cubes { grid-template-columns: repeat(4, minmax(0, 56px)); }
+  .cubes svg { width: 100%; height: auto; }
+  .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cubes svg { animation: none; }
@@ -243,6 +261,7 @@ figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-so
   <h2><svg viewBox="0 0 24 24" width="24" aria-hidden="true" shape-rendering="crispEdges"><rect x="3" y="3" width="18" height="18" fill="var(--fire-deep)"/><rect x="5" y="5" width="14" height="14" fill="var(--fire)"/><rect x="8" y="9" width="3" height="4" fill="#16100E"/><rect x="13" y="9" width="3" height="4" fill="#16100E"/></svg>あそびかた</h2>
   <p class="lede">コードを読む前に、まず走り回るのがいちばんの近道です。操作はオリジナルの DOOM に沿っています。</p>
   <div class="callout"><b>🎮 ブラウザで遊ぶ</b><p><a href="https://babylonjs.com/lite-demos/demo-doom.html" target="_blank" rel="noopener">babylonjs.com のライブデモを開く →</a>（WebGPU 対応ブラウザが必要です。初回は WAD の読み込みに少し時間がかかります）</p></div>
+  <div class="tablescroll">
   <table>
     <tr><th style="width:42%">操作</th><th>すること</th></tr>
     <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>前進・後退（移動速度 320 units/秒）</td></tr>
@@ -253,6 +272,7 @@ figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-so
     <tr><td><kbd>Ctrl</kbd> / マウス左</td><td>発砲</td></tr>
     <tr><td><kbd>1</kbd>〜<kbd>7</kbd></td><td>武器切替（拳/ピストル/ショットガン/チェーンガン/ロケット/プラズマ/BFG）</td></tr>
   </table>
+  </div>
   <div class="callout steel"><b>🕹️ マウスルックは無し</b><p>オリジナル同様、上下を向く操作はありません（DOOM の世界は高さ方向の照準を“自動”で合わせます）。カメラは地図の高さに沿って動く一人称視点です。</p></div>
 </section>
 
@@ -325,6 +345,7 @@ flowchart LR
     MAP --> BQ["bsp-query<br/>点→区画"]
   </pre>
   <p><a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/wad/map.ts" target="_blank" rel="noopener"><code class="inline">map.ts</code></a> は地図データを固定長レコードとして読みます。<code class="inline">E1M1</code> という目印ランプの直後に、決まった順で並ぶ8種類のデータを、それぞれ正確なバイト数で切り出します。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>ランプ</th><th>1件</th><th>中身</th></tr>
     <tr><td>VERTEXES</td><td class="num">4B</td><td>頂点の座標 (x, y)</td></tr>
@@ -334,6 +355,7 @@ flowchart LR
     <tr><td>SEGS / SSECTORS / NODES</td><td class="num">12/4/28B</td><td>BSPの線分・区画・分割ノード</td></tr>
     <tr><td>THINGS</td><td class="num">10B</td><td>モンスター・アイテム等の配置（種類・角度）</td></tr>
   </table>
+  </div>
   <p><a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/wad/palette.ts" target="_blank" rel="noopener"><code class="inline">palette.ts</code></a> は色の要。<b>PLAYPAL</b>（14種×256色×3バイト＝10,752バイト）と <b>COLORMAP</b>（34段×256バイト＝8,704バイト）を読み、両者を焼き合わせて <b>256×34 のルックアップ表テクスチャ</b>を作ります。これが次章の“本物の光”の材料です。<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/wad/graphics.ts" target="_blank" rel="noopener"><code class="inline">graphics.ts</code></a> は、列単位で透明を表現する DOOM 独特のパッチ形式や、64×64 のフラット、複数パッチを合成する TEXTURE1/2 を解読します。</p>
   <p>最後に <a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/wad/bsp-query.ts" target="_blank" rel="noopener"><code class="inline">bsp-query.ts</code></a>（43行）。「座標 (x, y) はどのセクターにいて、そこの床/天井の高さは？」を、BSP の木を根からたどって即答します。カメラ・モンスター・仕掛けが共通で使う、地図の“住所案内”です。</p>
 </section>
@@ -343,6 +365,7 @@ flowchart LR
   <h2><svg viewBox="0 0 24 24" width="24" aria-hidden="true" shape-rendering="crispEdges"><rect x="3" y="3" width="18" height="18" fill="var(--steel-deep)"/><rect x="5" y="5" width="14" height="14" fill="var(--steel)"/><rect x="8" y="9" width="3" height="4" fill="#16100E"/><rect x="13" y="9" width="3" height="4" fill="#16100E"/></svg>2Dの地図を3Dの壁に</h2>
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/tree/master/lab/lite/src/demos/doom/geometry" target="_blank" rel="noopener"><code class="inline">geometry/</code></a>。DOOM の地図は本来“平面図”。それを立体の壁・床・天井に立ち上げます。</p>
   <p>主役は <a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/geometry/build-level-geometry.ts" target="_blank" rel="noopener"><code class="inline">build-level-geometry.ts</code></a>（360行）。すべての壁の線（リニデフ）をたどり、その両脇のサイドデフから壁の四角形を起こします。座標は <b>ワールド＝(doomX, 高さ, doomY)</b> で、<b>DOOM の地図単位をそのまま1:1でワールド単位に</b>使います（縮尺なし）。床と天井（フラット）は 64単位ごとにタイル貼り。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>要素</th><th>作り方</th></tr>
     <tr><td>一枚壁（片側のみ）</td><td>中テクスチャを床→天井まで一枚張り</td></tr>
@@ -350,6 +373,7 @@ flowchart LR
     <tr><td>床・天井</td><td>BSPで各区画の凸多角形を復元し扇状に三角形化</td></tr>
     <tr><td>空の天井</td><td><code class="inline">F_SKY1</code> の天井は張らず、背景の空を透かす</td></tr>
   </table>
+  </div>
   <p>床・天井の形は <a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/geometry/bsp.ts" target="_blank" rel="noopener"><code class="inline">bsp.ts</code></a> が復元します。地図全体を囲む大きな四角形を、BSP の分割線で次々に切り落としていくと、各区画のぴったりの多角形が残る——という賢い手法（Sutherland-Hodgman クリッピング）です。</p>
   <div class="callout steel"><b>🎨 DOOM の“うそ”の陰影</b><p>オリジナル DOOM は、東西に伸びる壁を少し暗く、南北の壁を少し明るく描きます（<code class="inline">±16</code>）。実際の光源計算ではなく、平坦な迷宮に立体感を与えるための<b>意図的なごまかし（fake contrast）</b>。このデモも忠実に再現しています。各頂点の色に「そのセクターの明るさ」を仕込んで、次章のシェーダへ渡します。</p></div>
   <p>そして扉やリフトのように<b>動く床・天井</b>は、静的な壁とは別に <a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/geometry/dynamic-geometry.ts" target="_blank" rel="noopener"><code class="inline">dynamic-geometry.ts</code></a> が担当。仕掛けが「動いた」と知らせるたび、動く部分の面だけを作り直します（マテリアルは使い回し、GPUのメッシュだけ再生成）。</p>
@@ -389,6 +413,7 @@ flowchart LR
     THINK --> WORLD["world<br/>全mobjの管理"]
   </pre>
   <p><a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/mobj/info.ts" target="_blank" rel="noopener"><code class="inline">info.ts</code></a> の目録には、モンスター・アイテム・武器・弾・置物までがずらり。E1M1 に登場する主なモンスターはこちらです（数値はソース実測）。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>モンスター</th><th class="num">体力</th><th class="num">速さ</th><th>攻撃</th></tr>
     <tr><td>ゾンビマン（POSS）</td><td class="num">20</td><td class="num">8</td><td>ヒットスキャン（拳銃）</td></tr>
@@ -399,6 +424,7 @@ flowchart LR
     <tr><td>バロン（BOSS）</td><td class="num">1000</td><td class="num">8</td><td>火球</td></tr>
     <tr><td>ロストソウル（SKUL）</td><td class="num">100</td><td class="num">8</td><td>浮遊・自発光</td></tr>
   </table>
+  </div>
   <div class="callout toxic"><b>🔢 固定小数点は使わない</b><p>オリジナル DOOM は整数の固定小数点（FRACUNIT）で全計算していましたが、この移植は<b>ふつうの浮動小数点</b>で、DOOM の地図単位をそのまま使います。読みやすさを優先した、現代的な割り切りです。</p></div>
 </section>
 
@@ -407,6 +433,7 @@ flowchart LR
   <h2><svg viewBox="0 0 24 24" width="24" aria-hidden="true" shape-rendering="crispEdges"><rect x="3" y="3" width="18" height="18" fill="var(--toxic-deep)"/><rect x="5" y="5" width="14" height="14" fill="var(--toxic)"/><rect x="8" y="9" width="3" height="4" fill="#16100E"/><rect x="13" y="9" width="3" height="4" fill="#16100E"/></svg>敵を動かす頭脳</h2>
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/mobj/actions.ts" target="_blank" rel="noopener"><code class="inline">actions.ts</code></a>。ステートの各コマに紐づく“行動”が、敵の思考そのものです。</p>
   <p>DOOM の AI は驚くほどシンプルな関数の集まりです。ステートが進むたびに、そのコマに書かれた行動名が呼ばれます。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>行動</th><th>中身</th></tr>
     <tr><td><code class="inline">A_Look</code></td><td>プレイヤーが視界に入れば標的に設定し、覚醒（見え音を鳴らす）</td></tr>
@@ -415,6 +442,7 @@ flowchart LR
     <tr><td><code class="inline">A_*Attack</code></td><td>各モンスター固有の攻撃（拳銃/散弾/火球/噛みつき）</td></tr>
     <tr><td><code class="inline">A_Pain / A_Scream / A_Fall</code></td><td>被弾のうめき／断末魔／死んで当たり判定を消す</td></tr>
   </table>
+  </div>
   <p>攻撃するかどうかの判断（<code class="inline">checkMissileRange</code>）も DOOM 譲り。距離が近いほど発砲しやすく、遠いと撃ち控える確率計算になっています。近接の間合いは <code class="inline">MELEE_RANGE = 64</code>、遠隔の射程は <code class="inline">MISSILE_RANGE = 2048</code>（＝32×64）。移動方向は「標的に近づく向き」を対角優先で選び、壁や仲間にぶつかれば別の向きを試します。</p>
 </section>
 
@@ -431,6 +459,7 @@ flowchart LR
   <h2><svg viewBox="0 0 24 24" width="24" aria-hidden="true" shape-rendering="crispEdges"><rect x="3" y="3" width="18" height="18" fill="var(--red-deep)"/><rect x="5" y="5" width="14" height="14" fill="var(--red)"/><rect x="8" y="9" width="3" height="4" fill="#16100E"/><rect x="13" y="9" width="3" height="4" fill="#16100E"/></svg>プレイヤーと武器</h2>
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/player/player.ts" target="_blank" rel="noopener"><code class="inline">player.ts</code></a> と <a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/render/weapon-view.ts" target="_blank" rel="noopener"><code class="inline">weapon-view.ts</code></a>。体力・防具・弾薬・所持武器、そして手元の銃の描画です。</p>
   <p>8種の武器はそれぞれ、弾の種類・連射間隔（tic）・発砲音を持ちます。開始時は拳とピストル、体力100、弾薬は弾丸50発から。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>武器</th><th>弾</th><th class="num">連射(tic)</th><th>ダメージ（1発）</th></tr>
     <tr><td>拳 / チェーンソー</td><td>—</td><td class="num">12 / 4</td><td>2〜20（近接64）</td></tr>
@@ -439,6 +468,7 @@ flowchart LR
     <tr><td>チェーンガン</td><td>弾丸</td><td class="num">4</td><td>5 / 10 / 15</td></tr>
     <tr><td>ロケット / プラズマ / BFG</td><td>ロケット/セル</td><td class="num">18 / 3 / 40</td><td>10〜50</td></tr>
   </table>
+  </div>
   <p>手元の武器は <code class="inline">weapon-view.ts</code> が仮想 320×200 の画面に 2D で重ねます。移動中は<b>上下左右に揺れ</b>（横は cos、縦は sin の絶対値で“8の字”）、発砲した瞬間は発射コマ＋別レイヤーの<b>マズルフラッシュ</b>を <code class="inline">0.12</code> 秒だけ重ねる。すべて COLORMAP の一番明るい段で、常にくっきり描かれます。</p>
 </section>
 
@@ -455,6 +485,7 @@ flowchart LR
   <h2><svg viewBox="0 0 24 24" width="24" aria-hidden="true" shape-rendering="crispEdges"><rect x="3" y="3" width="18" height="18" fill="var(--brown-deep)"/><rect x="5" y="5" width="14" height="14" fill="var(--brown)"/><rect x="8" y="9" width="3" height="4" fill="#16100E"/><rect x="13" y="9" width="3" height="4" fill="#16100E"/></svg>扉とリフト</h2>
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/specials/specials.ts" target="_blank" rel="noopener"><code class="inline">specials.ts</code></a>（410行・最大のファイル）と <a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/specials/special-types.ts" target="_blank" rel="noopener"><code class="inline">special-types.ts</code></a>。壁や床に仕込まれた“仕掛け”です。</p>
   <p>DOOM の扉・スイッチ・リフトは、リニデフに割り当てられた<b>番号</b>で表されます。<code class="inline">special-types.ts</code> はその番号表（E1M1 が使う範囲）。「どう起動するか（押す/歩いて横切る/スイッチ）」「くり返せるか」「何をするか」を定義します。</p>
+  <div class="tablescroll">
   <table>
     <tr><th class="num">番号</th><th>起動</th><th>動作</th><th class="num">速度/待機</th></tr>
     <tr><td class="num">1</td><td>使う</td><td>手動ドア（開いて待って閉じる）</td><td class="num">2 / 150</td></tr>
@@ -464,6 +495,7 @@ flowchart LR
     <tr><td class="num">23</td><td>スイッチ</td><td>床を最低の隣接床まで下げる</td><td class="num">2 / —</td></tr>
     <tr><td class="num">11</td><td>スイッチ</td><td>レベル出口</td><td class="num">—</td></tr>
   </table>
+  </div>
   <p><code class="inline">specials.ts</code> はこれを実際の“動く床・天井”に変えます。<kbd>Space</kbd> で使うと、正面へ <code class="inline">64</code> の光線を飛ばして手前のスイッチ/ドアを起動。歩いて線を横切れば、横断型の仕掛けが発火。ドアは「隣接する一番低い天井の4つ下」まで開き、150 tic 待って閉じます。</p>
   <div class="callout brown"><b>🚪 挟まれても潰されない</b><p>閉じかけのドアの真下にプレイヤーがいて、頭上の余裕が <code class="inline">56</code>（身長）を切りそうなら、ドアは<b>潰さずに再び開き</b>ます。オリジナルの“親切設計”まで再現。動いた区画は「汚れフラグ」を立て、第6章の動的ジオメトリが該当部分だけ作り直します。</p></div>
 </section>
@@ -500,6 +532,7 @@ flowchart LR
   <p class="ch">第18章</p>
   <h2><svg viewBox="0 0 24 24" width="24" aria-hidden="true" shape-rendering="crispEdges"><rect x="3" y="3" width="18" height="18" fill="#0C0806"/><rect x="5" y="5" width="14" height="14" fill="var(--stage)"/><rect x="8" y="9" width="3" height="4" fill="var(--fire)"/><rect x="13" y="9" width="3" height="4" fill="var(--fire)"/></svg>ファイル一覧（全29ファイル）</h2>
   <p class="lede">コードリーディングのおともに。行数は <code class="inline">master</code> ブランチのソース実測値です。<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/specials/specials.ts" target="_blank" rel="noopener"><code class="inline">specials.ts</code></a> が最大で、合計およそ5,010行。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>ファイル</th><th style="width:12%">行数</th><th>やくわり</th></tr>
     <tr class="gh"><td colspan="3" style="background:var(--stage); color:#EAE0D6">エントリ・司令塔</td></tr>
@@ -539,6 +572,7 @@ flowchart LR
     <tr><td><a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/sound/sound.ts" target="_blank" rel="noopener"><code class="inline">sound/sound.ts</code></a></td><td class="num">86</td><td>WADのDMX音（DS*）をWeb Audioで再生</td></tr>
     <tr><td><a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/doom/specials/special-types.ts" target="_blank" rel="noopener"><code class="inline">specials/special-types.ts</code></a></td><td class="num">65</td><td>リニデフ特殊番号の表（速度/待機/起動方法）</td></tr>
   </table>
+  </div>
   <p style="font-size:13px;color:var(--ink-soft)">行数は <code class="inline">master</code> ブランチ（2026年時点）のソース実測値です。合計およそ5,010行（29ファイル）。</p>
 </section>
 
@@ -584,6 +618,17 @@ try {
     try { await document.fonts.ready; } catch (_) {}
   }
   await mermaid.run({ querySelector: 'pre.mermaid' });
+  // mermaid は SVG に width="100%" と style="max-width:○○px" を直接書き込む。
+  // このままだと狭い画面で図が丸ごと縮小され、13.5px の文字が3〜4pxまで潰れて読めない。
+  // viewBox の原寸を width/height に戻し、「縮めるか横スクロールさせるか」は CSS に委ねる。
+  // （flowchart の useMaxWidth:false は mermaid 11 では効かないため、ここで打ち消す）
+  for (const svg of document.querySelectorAll('pre.mermaid > svg')) {
+    const vb = svg.viewBox.baseVal;
+    if (!vb || !vb.width) continue;
+    svg.style.removeProperty('max-width');
+    svg.setAttribute('width', Math.ceil(vb.width));
+    svg.setAttribute('height', Math.ceil(vb.height));
+  }
 } catch (e) {
   console.error('mermaid の読み込みに失敗しました（オフラインの可能性）:', e);
 }

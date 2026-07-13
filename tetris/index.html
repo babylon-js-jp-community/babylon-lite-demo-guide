@@ -36,6 +36,8 @@ body {
   font-family: var(--font-body);
   font-size: 15.5px;
   line-height: 1.95;
+  /* 折り返せない長い語（識別子・ファイル名など）が箱を突き破るのを防ぐ最後の砦 */
+  overflow-wrap: break-word;
 }
 a { color: var(--j-deep); }
 a:focus-visible, button:focus-visible { outline: 3px solid var(--i); outline-offset: 2px; border-radius: 4px; }
@@ -126,9 +128,13 @@ p { margin: 0 0 16px; }
 pre.mermaid {
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
   padding: 18px 12px; margin: 20px 0;
-  display: flex; justify-content: center; overflow-x: auto;
+  display: flex; overflow-x: auto;
   font-family: var(--font-code); font-size: 13px; color: var(--ink-soft);
 }
+/* 中央寄せは justify-content ではなく margin:auto で行う。
+   justify-content:center は図が箱より広いとき左側のはみ出しがスクロールで
+   到達できなくなり、図の左半分が永久に見えなくなる。 */
+pre.mermaid > svg { margin: auto; max-width: 100%; height: auto; }
 pre.code {
   font-family: var(--font-code); font-size: 13px; line-height: 1.75;
   background: var(--stage); color: #ECE7F3;
@@ -139,6 +145,7 @@ pre.code .kw { color: #E0A93A; }
 pre.code .st { color: #7FC9A0; }
 code.inline { font-family: var(--font-code); font-size: .88em; background: #E7E4EF; border-radius: 5px; padding: 1px 7px; }
 
+.tablescroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 18px 0; }
 th { background: #ECEAF2; text-align: left; font-weight: 700; }
 th, td { padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -154,14 +161,25 @@ figure.fig { background: var(--panel); border: 1px solid var(--line); border-rad
 figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-soft); margin-top: 10px; line-height: 1.75; padding: 0 12px; }
 
 @media (max-width: 920px) {
-  .layout { grid-template-columns: 1fr; gap: 26px; padding-top: 20px; }
-  nav.toc { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0; }
+  /* minmax(0, 1fr) + nav.toc の min-width:0 が必須。
+     素の 1fr は「中身の min-content 以上」を暗黙の下限に持つため、横並びになった
+     目次リンクの合計幅（約1900px）まで列が広がり、同じ列にいる main もろとも
+     画面幅を突き破って本文が切れる。 */
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 26px; padding-top: 20px; }
+  nav.toc { position: sticky; top: 0; z-index: 10; min-width: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0; }
+  /* 横長の図を画面幅に収めると 13.5px の文字が 3〜4px まで潰れて読めなくなる。
+     モバイルでは縮小せず原寸のまま、箱の中を横スクロールさせて読ませる。 */
+  pre.mermaid > svg { max-width: none; flex: none; }
   nav.toc .toc-title { display: none; }
   nav.toc .links { display: flex; overflow-x: auto; gap: 4px; padding-bottom: 4px; }
   nav.toc a { white-space: nowrap; }
-  .hero-inner { grid-template-columns: 1fr; }
-  .cubes { grid-template-columns: repeat(4, 50px); }
-  .grid2, .grid3 { grid-template-columns: 1fr; }
+  .hero-inner { grid-template-columns: minmax(0, 1fr); }
+  .hero-inner > *, .grid2 > *, .grid3 > * { min-width: 0; }
+  /* 320px 級の端末でも溢れないよう、上限つきの伸縮トラックにする。
+     SVG は width 属性の実寸ではなくトラック幅に合わせる。 */
+  .cubes { grid-template-columns: repeat(4, minmax(0, 50px)); }
+  .cubes svg { width: 100%; height: auto; }
+  .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cubes svg { animation: none; }
@@ -235,6 +253,7 @@ figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-so
   <h2><svg viewBox="0 0 100 116" width="26" aria-hidden="true"><g stroke="#0F0E14" stroke-opacity=".25" stroke-width="3" stroke-linejoin="round"><polygon points="50,2 97,29 50,56 3,29" fill="#FFDD8F"/><polygon points="3,29 50,56 50,112 3,85" fill="#E0A93A"/><polygon points="97,29 50,56 50,112 97,85" fill="#B2831F"/></g></svg>あそびかた</h2>
   <p class="lede">コードを読む前に、まず遊んでみるのがいちばんの近道です。操作はふつうのテトリスと同じです。</p>
   <div class="callout"><b>🎮 ブラウザで遊ぶ</b><p><a href="https://babylonjs.com/lite-demos/demo-tetris.html" target="_blank" rel="noopener">babylonjs.com のライブデモを開く →</a>（WebGPU 対応ブラウザが必要です）</p></div>
+  <div class="tablescroll">
   <table>
     <tr><th style="width:42%">操作</th><th>すること</th></tr>
     <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>左右に移動（押しっぱなしで連続移動。後述の DAS）</td></tr>
@@ -244,6 +263,7 @@ figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-so
     <tr><td><kbd>P</kbd></td><td>ポーズ</td></tr>
     <tr><td>画面のボタン</td><td>見た目スタイル（Pets／Arcade／Smooth）とミュートの切り替え</td></tr>
   </table>
+  </div>
   <div class="callout slate"><b>💡 このテトリスの流儀</b><p>いわゆる公式ガイドライン（SRS 回転・ホールド・壁蹴り・ロック遅延）は<b>あえて入れていません</b>。回転は4状態を素直に切り替えるだけ、着地したら即固定。「小さく・依存なしで・読んで分かる」ことを優先した、潔い実装です。</p></div>
 </section>
 
@@ -318,6 +338,7 @@ flowchart TD
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/tetris/game.ts" target="_blank" rel="noopener"><code class="inline">game.ts</code></a>。盤面は横10×縦20マス。数字だけで状態を持ち、見た目には関与しません。</p>
   <h3>落下スピードはレベルで速くなる</h3>
   <p>1マス落ちるまでの時間は、レベルが上がるほど短くなります。式は <code class="inline">base = 1000 × 0.82^(level−1)</code>（ミリ秒）で、下限は 80ms。レベル1で約1秒、上げていくと最速 80ms までキビキビ落ちます。ラインを10消すごとにレベルが1上がります（<code class="inline">level = 1 + floor(消したライン数 / 10)</code>）。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>レベル</th><th>1マス落下の間隔（目安）</th></tr>
     <tr><td class="num">1</td><td>1000 ms</td></tr>
@@ -327,7 +348,9 @@ flowchart TD
     <tr><td class="num">12</td><td>約 107 ms</td></tr>
     <tr><td class="num">14+</td><td>80 ms（下限）</td></tr>
   </table>
+  </div>
   <h3>スコア</h3>
+  <div class="tablescroll">
   <table>
     <tr><th>できごと</th><th>点数</th></tr>
     <tr><td>1ライン消し</td><td>100 × レベル</td></tr>
@@ -337,6 +360,7 @@ flowchart TD
     <tr><td>ソフトドロップ</td><td>+1 ／ 1マス</td></tr>
     <tr><td>ハードドロップ</td><td>+2 ／ 落ちた1マス</td></tr>
   </table>
+  </div>
   <p>ブロックは着地すると<b>すぐ固定</b>されます（ロック遅延なし）。固定した瞬間、横1列がすべて埋まっていれば消去。消える前にそのマスの色を控えておき（破片エフェクト用）、上の段を下へ詰めます。新しいブロックは <code class="inline">SPAWN_COL = 3</code> の位置・最上段に出現し、そこがすでに埋まっていればゲームオーバーです。</p>
 </section>
 
@@ -375,6 +399,7 @@ flowchart TD
   </svg>
   <figcaption>7種の形と、このデモ特有の色。色はキューブペット（動物）に対応づけられている。O だけ回転しても形が変わらない。</figcaption>
   </figure>
+  <div class="tablescroll">
   <table>
     <tr><th>ピース</th><th>動物</th><th>色</th></tr>
     <tr><td>I</td><td>ぶた</td><td>ピンク</td></tr>
@@ -385,6 +410,7 @@ flowchart TD
     <tr><td>J</td><td>ねこ</td><td>スレートブルー</td></tr>
     <tr><td>L</td><td>いもむし</td><td>グリーン</td></tr>
   </table>
+  </div>
   <p>次に出るピースは <a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/tetris/game.ts" target="_blank" rel="noopener"><code class="inline">game.ts</code></a> 側の <b>7-bag</b>（7種を袋に入れて引く方式）で決まるので、同じピースばかり続く・全然来ない、といった偏りが起きません。ホールド機能はありません。</p>
 </section>
 
@@ -455,6 +481,7 @@ device.queue.<span class="kw">writeBuffer</span>(...)</pre>
   <h2><svg viewBox="0 0 100 116" width="26" aria-hidden="true"><g stroke="#0F0E14" stroke-opacity=".25" stroke-width="3" stroke-linejoin="round"><polygon points="50,2 97,29 50,56 3,29" fill="#FFDD8F"/><polygon points="3,29 50,56 50,112 3,85" fill="#E0A93A"/><polygon points="97,29 50,56 50,112 97,85" fill="#B2831F"/></g></svg>光と質感</h2>
   <p class="lede">ブロックが“玩具のプラスチック”に見えるのは、質感（PBR）と光の合わせ技です。担当は <a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/tetris/renderer.ts" target="_blank" rel="noopener"><code class="inline">renderer.ts</code></a> の中。</p>
   <p>基本は <b>PBR</b>。表面のザラつき＝ラフネスを小さく（約0.22）すると、キリッとしたツヤの点が出ます。さらに各ブロックは自分の色をほんの少し（約35%）自分から発光させ、後処理のブルームで光の暈（かさ）をまといます。映り込みには <b>HDR 環境（IBL）</b>を使い、視線方向に沿って環境を「ラフネスの分だけぼかして」サンプリング。背景も同じ環境をぼかして敷くので、写真スタジオのようなやわらかい奥行きが出ます。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>光・素材</th><th>設定のねらい</th></tr>
     <tr><td>ディレクショナル（主光源）</td><td>カメラの少し後ろ上に置き、ツヤがまっすぐ手前へ跳ね返るように</td></tr>
@@ -464,6 +491,7 @@ device.queue.<span class="kw">writeBuffer</span>(...)</pre>
     <tr><td>Pets ブロック</td><td>マットな玩具肌（ラフネス0.62）＋強め直射3.0。暗い動物色を暗い舞台で沈ませない</td></tr>
     <tr><td>ゴースト</td><td>半透明（アルファ0.3）のグレー。着地位置のプレビュー</td></tr>
   </table>
+  </div>
   <p>カメラは弧を描いて回るアークローテート式で、行き過ぎないよう範囲を制限しています（半径24〜42、上下は π×0.32〜0.62、左右は正面 π/2 から±0.45 ラジアン）。真上・真後ろに回り込めないので、ツヤが最も映える角度から大きく外れません。</p>
 </section>
 
@@ -513,6 +541,7 @@ device.queue.<span class="kw">writeBuffer</span>(...)</pre>
   <p class="ch">第15章</p>
   <h2><svg viewBox="0 0 100 100" width="26" aria-hidden="true"><rect x="6" y="6" width="88" height="88" rx="8" fill="#1B1A23" stroke="#0F0E14" stroke-width="4"/><g stroke="#E0A93A" stroke-width="5" stroke-linecap="round"><line x1="26" y1="32" x2="74" y2="32"/><line x1="26" y1="50" x2="74" y2="50"/><line x1="26" y1="68" x2="60" y2="68"/></g></svg>ファイル一覧（全9ファイル）</h2>
   <p class="lede">コードリーディングのおともに。行数は <code class="inline">master</code> ブランチのソース実測値です。<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/tetris/renderer.ts" target="_blank" rel="noopener"><code class="inline">renderer.ts</code></a> が全体の約4分の1を占めます。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>ファイル</th><th style="width:14%">行数</th><th>やくわり</th></tr>
     <tr class="gh"><td colspan="3" style="background:var(--stage); color:#ECE7F3">エントリ</td></tr>
@@ -529,6 +558,7 @@ device.queue.<span class="kw">writeBuffer</span>(...)</pre>
     <tr><td><a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/tetris/hud.ts" target="_blank" rel="noopener"><code class="inline">hud.ts</code></a></td><td class="num">299</td><td>スコア・次ピース・操作ヘルプ・切替ボタン・各オーバーレイ（すべてDOM）</td></tr>
     <tr><td><a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/tetris/sound.ts" target="_blank" rel="noopener"><code class="inline">sound.ts</code></a></td><td class="num">186</td><td>効果音をWebAudioで合成（移動・回転・固定・ライン消し・テトリス等）</td></tr>
   </table>
+  </div>
   <p style="font-size:13px;color:var(--ink-soft)">行数は <code class="inline">master</code> ブランチ（2026年時点）のソース実測値です。合計およそ2,573行。</p>
 </section>
 
@@ -574,6 +604,17 @@ try {
     try { await document.fonts.ready; } catch (_) {}
   }
   await mermaid.run({ querySelector: 'pre.mermaid' });
+  // mermaid は SVG に width="100%" と style="max-width:○○px" を直接書き込む。
+  // このままだと狭い画面で図が丸ごと縮小され、13.5px の文字が3〜4pxまで潰れて読めない。
+  // viewBox の原寸を width/height に戻し、「縮めるか横スクロールさせるか」は CSS に委ねる。
+  // （flowchart の useMaxWidth:false は mermaid 11 では効かないため、ここで打ち消す）
+  for (const svg of document.querySelectorAll('pre.mermaid > svg')) {
+    const vb = svg.viewBox.baseVal;
+    if (!vb || !vb.width) continue;
+    svg.style.removeProperty('max-width');
+    svg.setAttribute('width', Math.ceil(vb.width));
+    svg.setAttribute('height', Math.ceil(vb.height));
+  }
 } catch (e) {
   console.error('mermaid の読み込みに失敗しました（オフラインの可能性）:', e);
 }

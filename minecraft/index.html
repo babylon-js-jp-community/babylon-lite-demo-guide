@@ -35,6 +35,8 @@ body {
   font-family: var(--font-body);
   font-size: 15.5px;
   line-height: 1.95;
+  /* 折り返せない長い語（識別子・ファイル名など）が箱を突き破るのを防ぐ最後の砦 */
+  overflow-wrap: break-word;
 }
 a { color: var(--water-deep); }
 a:focus-visible, button:focus-visible { outline: 3px solid var(--water); outline-offset: 2px; border-radius: 4px; }
@@ -122,9 +124,13 @@ p { margin: 0 0 16px; }
 pre.mermaid {
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
   padding: 18px 12px; margin: 20px 0;
-  display: flex; justify-content: center; overflow-x: auto;
+  display: flex; overflow-x: auto;
   font-family: var(--font-code); font-size: 13px; color: var(--ink-soft);
 }
+/* 中央寄せは justify-content ではなく margin:auto で行う。
+   justify-content:center は図が箱より広いとき左側のはみ出しがスクロールで
+   到達できなくなり、図の左半分が永久に見えなくなる。 */
+pre.mermaid > svg { margin: auto; max-width: 100%; height: auto; }
 pre.code {
   font-family: var(--font-code); font-size: 13px; line-height: 1.75;
   background: #26322B; color: #E9F1E5;
@@ -133,6 +139,7 @@ pre.code {
 pre.code .cm { color: #93AC8F; }
 code.inline { font-family: var(--font-code); font-size: .88em; background: #E7EDE2; border-radius: 5px; padding: 1px 7px; }
 
+.tablescroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 18px 0; }
 th { background: #ECF1E7; text-align: left; font-weight: 700; }
 th, td { padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -148,14 +155,25 @@ figure.fig { background: var(--panel); border: 1px solid var(--line); border-rad
 figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-soft); margin-top: 10px; line-height: 1.75; padding: 0 12px; }
 
 @media (max-width: 920px) {
-  .layout { grid-template-columns: 1fr; gap: 26px; padding-top: 20px; }
-  nav.toc { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0; }
+  /* minmax(0, 1fr) + nav.toc の min-width:0 が必須。
+     素の 1fr は「中身の min-content 以上」を暗黙の下限に持つため、横並びになった
+     目次リンクの合計幅（約1900px）まで列が広がり、同じ列にいる main もろとも
+     画面幅を突き破って本文が切れる。 */
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 26px; padding-top: 20px; }
+  nav.toc { position: sticky; top: 0; z-index: 10; min-width: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0; }
   nav.toc .toc-title { display: none; }
   nav.toc .links { display: flex; overflow-x: auto; gap: 4px; padding-bottom: 4px; }
   nav.toc a { white-space: nowrap; }
-  .hero-inner { grid-template-columns: 1fr; }
-  .cubes { grid-template-columns: repeat(4, 48px); }
-  .grid2, .grid3 { grid-template-columns: 1fr; }
+  .hero-inner { grid-template-columns: minmax(0, 1fr); }
+  .hero-inner > *, .grid2 > *, .grid3 > * { min-width: 0; }
+  /* 320px 級の端末でも溢れないよう、上限つきの伸縮トラックにする。
+     SVG は width 属性の実寸ではなくトラック幅に合わせる。 */
+  .cubes { grid-template-columns: repeat(4, minmax(0, 48px)); }
+  .cubes svg { width: 100%; height: auto; }
+  .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); }
+  /* 横長の図を画面幅に収めると 13.5px の文字が 3〜4px まで潰れて読めなくなる。
+     モバイルでは縮小せず原寸のまま、箱の中を横スクロールさせて読ませる。 */
+  pre.mermaid > svg { max-width: none; flex: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cubes svg { animation: none; }
@@ -229,6 +247,7 @@ figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-so
   <h2><svg viewBox="0 0 100 116" width="26" aria-hidden="true"><g stroke="#263228" stroke-opacity=".22" stroke-width="3" stroke-linejoin="round"><polygon points="50,2 97,29 50,56 3,29" fill="#B98A5C"/><polygon points="3,29 50,56 50,112 3,85" fill="#8A5A33"/><polygon points="97,29 50,56 50,112 97,85" fill="#6E4425"/></g></svg>あそびかた</h2>
   <p class="lede">コードを読む前に、まず遊んでみるのがいちばんの近道です。画面をクリックするとマウスが視点操作モードになります。</p>
   <div class="callout grass"><b>🎮 ブラウザで遊ぶ</b><p><a href="https://babylonjs.com/lite-demos/demo-minecraft.html" target="_blank" rel="noopener">babylonjs.com のライブデモを開く →</a>（WebGPU 対応ブラウザが必要です）</p></div>
+  <div class="tablescroll">
   <table>
     <tr><th style="width:38%">操作</th><th>すること</th></tr>
     <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>歩く（<kbd>Shift</kbd> 押しっぱなしでダッシュ）</td></tr>
@@ -240,6 +259,7 @@ figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-so
     <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>世界をファイルに保存 / ファイルから読み込み</td></tr>
     <tr><td><kbd>F3</kbd></td><td>デバッグ表示（FPS・座標・チャンク数など）の切り替え</td></tr>
   </table>
+  </div>
   <div class="callout"><b>💡 かくし機能</b><p>URL の後ろに <code class="inline">?time=0.75</code> を付けて開くと夕焼けから、<code class="inline">?time=0</code> なら真夜中からスタートします（0〜1 で1日を表します。0.25 が日の出、0.5 が正午）。</p></div>
 </section>
 
@@ -348,6 +368,7 @@ flowchart TD
   </figure>
   <h3>バイオームの決まりかた</h3>
   <p>高さと「気温・湿度」の2つのノイズから、上から順に条件を当てはめて決まります。</p>
+  <div class="tablescroll">
   <table>
     <tr><th style="width:52%">条件（上から順に判定）</th><th>バイオーム</th></tr>
     <tr><td>高さが海面より低い</td><td>🌊 海</td></tr>
@@ -358,6 +379,7 @@ flowchart TD
     <tr><td>湿度 &gt; 0.55</td><td>🌲 森</td></tr>
     <tr><td>それ以外</td><td>🌾 平原</td></tr>
   </table>
+  </div>
   <div class="callout grass"><b>🌳 「隣の木」問題のかしこい解きかた</b><p>木の幹が隣のチャンクに生えていても、葉っぱはこちらのチャンクにはみ出してきます。このデモは自分のチャンクの外周2ブロックまで「木が生えるか」を余分に調べて、はみ出す葉を正しく描きます。地形の計算が seed と座標だけで決まる純粋な関数なので、隣のチャンクのデータを見なくても答えが必ず一致する──決定論のご利益です。</p></div>
   <p>鉱石は深さで出やすさが変わります。ダイヤは深さ14未満でおよそ0.8%、金は22未満で1%、鉄と石炭はどこでも数%。洞窟は海面+8より深い場所だけに掘られるので、山の中腹に不自然な横穴が開くことはありません。</p>
 </section>
@@ -416,6 +438,7 @@ flowchart LR
 
   <h3>頂点カラーは4項目の「メモ用紙」</h3>
   <p>各頂点の色（RGBA）には、色ではなく計算結果のメモが詰められています。</p>
+  <div class="tablescroll">
   <table>
     <tr><th style="width:20%">チャンネル</th><th>入っているもの</th></tr>
     <tr><td class="num">R</td><td>AO の暗さ（0.5〜1.0 の掛け算係数）</td></tr>
@@ -423,6 +446,7 @@ flowchart LR
     <tr><td class="num">B</td><td>ブロックライト（グロウストーンの光）</td></tr>
     <tr><td class="num">A</td><td>「これは水/揺れる葉っぱ」フラグ</td></tr>
   </table>
+  </div>
   <h3>voxel-material：1本のシェーダ、3つの顔</h3>
   <p>WGSL シェーダは1本だけ書かれていて、テンプレートの差し替えで3変種が生まれます。<b>opaque</b>（石や土。ふつうに描く）、<b>cutout</b>(葉やサボテン。透明部分を切り抜き、A フラグが立った葉だけ風に揺れる)、<b>blend</b>（水・ガラス・氷。半透明で、A フラグが立った水面だけ頂点が波打つ）。太陽の向きによる面の明暗はシェーダ側で毎フレーム計算するので、夕日が差すと西向きの面だけ赤く染まります。仕上げに距離に応じた霧をかけ、遠くのチャンクの生成境界を上手に隠します。</p>
 </section>
@@ -442,6 +466,7 @@ flowchart TD
   </pre>
   <h3>「予算」の一覧表</h3>
   <p>このデモの秘訣は、重い処理すべてに上限（予算）が設定されていることです。仕事が予算を超えたら、残りは翌フレームに持ち越します。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>処理</th><th>1フレームの予算</th></tr>
     <tr><td>チャンクのメッシュ化</td><td>3チャンクまで（起動時のみ無制限）</td></tr>
@@ -450,6 +475,7 @@ flowchart TD
     <tr><td>落下ブロックの支え確認</td><td>1,024セルまで</td></tr>
     <tr><td>動物</td><td>同時に10体まで</td></tr>
   </table>
+  </div>
   <div class="callout water"><b>⏱️ dt のクランプ</b><p>タブを裏に回して戻ってくると、経過時間（dt）が何秒にもなります。そのまま物理計算すると砂が地面を突き抜けたりするので、dt は最大 0.1 秒に切り詰めてから使います。ゲームループの定番の安全策です。</p></div>
 </section>
 
@@ -508,6 +534,7 @@ flowchart LR
   <figcaption>牛＝箱の組み合わせ。模様も頂点の色だけで、画像素材はゼロ。豚・羊・にわとりも同じレシピ。</figcaption>
   </figure>
 
+  <div class="tablescroll">
   <table>
     <tr><th style="width:40%">仕様</th><th>値</th></tr>
     <tr><td>種類</td><td>牛・豚・羊・にわとり の4種</td></tr>
@@ -515,6 +542,7 @@ flowchart LR
     <tr><td>現れる場所</td><td>プレイヤーから10〜44ブロック先の地面（約1.4秒ごとに抽選）</td></tr>
     <tr><td>いなくなる距離</td><td>96ブロック以上離れると消える</td></tr>
   </table>
+  </div>
   <p>専用シェーダの <a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/minecraft/mob-material.ts" target="_blank" rel="noopener"><code class="inline">mob-material.ts</code></a> は地形と同じ太陽・環境光で動物を照らしますが、1つだけ違いがあります。動物は向きを変えて回転するので、<b>法線（面の向き）をワールド行列で変換してから</b>光を計算するのです。地形のチャンクは絶対に回転しないためこの計算を省略できる──「なぜ地形側にはこの処理がないのか」の答えまでコメントに書かれています。</p>
 </section>
 
@@ -551,6 +579,7 @@ interface SaveData {
   <h2><svg viewBox="0 0 100 116" width="26" aria-hidden="true"><g stroke="#263228" stroke-opacity=".22" stroke-width="3" stroke-linejoin="round"><polygon points="50,2 97,29 50,56 3,29" fill="#A7B0B8"/><polygon points="3,29 50,56 50,112 3,85" fill="#78848F"/><polygon points="97,29 50,56 50,112 97,85" fill="#5E6973"/></g></svg>ファイル一覧（全25ファイル）</h2>
   <p class="lede">コードリーディングのおともに。行数は目安として。</p>
   <p class="lede">ファイル名は <a href="https://github.com/BabylonJS/Babylon-Lite/tree/master/lab/lite/src/demos/minecraft" target="_blank" rel="noopener">GitHub 上の該当ファイル</a>へのリンクです（別タブで開きます）。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>ファイル</th><th style="width:12%">行数</th><th>やくわり</th></tr>
     <tr class="gh"><td colspan="3" style="background:var(--stone-bg)">エントリポイント</td></tr>
@@ -584,6 +613,7 @@ interface SaveData {
     <tr><td><a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/minecraft/hud.ts" target="_blank" rel="noopener"><code class="inline">hud.ts</code></a></td><td class="num">136</td><td>照準・ホットバー・デバッグ表示。DOMだけで実装</td></tr>
     <tr><td><a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/minecraft/save-load.ts" target="_blank" rel="noopener"><code class="inline">save-load.ts</code></a></td><td class="num">118</td><td>世界のファイル保存と読み込み</td></tr>
   </table>
+  </div>
 </section>
 
 </main>
@@ -628,6 +658,17 @@ try {
     try { await document.fonts.ready; } catch (_) {}
   }
   await mermaid.run({ querySelector: 'pre.mermaid' });
+  // mermaid は SVG に width="100%" と style="max-width:○○px" を直接書き込む。
+  // このままだと狭い画面で図が丸ごと縮小され、13.5px の文字が3〜4pxまで潰れて読めない。
+  // viewBox の原寸を width/height に戻し、「縮めるか横スクロールさせるか」は CSS に委ねる。
+  // （flowchart の useMaxWidth:false は mermaid 11 では効かないため、ここで打ち消す）
+  for (const svg of document.querySelectorAll('pre.mermaid > svg')) {
+    const vb = svg.viewBox.baseVal;
+    if (!vb || !vb.width) continue;
+    svg.style.removeProperty('max-width');
+    svg.setAttribute('width', Math.ceil(vb.width));
+    svg.setAttribute('height', Math.ceil(vb.height));
+  }
 } catch (e) {
   console.error('mermaid の読み込みに失敗しました（オフラインの可能性）:', e);
 }

@@ -37,6 +37,8 @@ body {
   font-family: var(--font-body);
   font-size: 15.5px;
   line-height: 1.95;
+  /* 折り返せない長い語（識別子・ファイル名など）が箱を突き破るのを防ぐ最後の砦 */
+  overflow-wrap: break-word;
 }
 a { color: var(--blue-deep); }
 a:focus-visible, button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; border-radius: 4px; }
@@ -127,9 +129,13 @@ p { margin: 0 0 16px; }
 pre.mermaid {
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
   padding: 18px 12px; margin: 20px 0;
-  display: flex; justify-content: center; overflow-x: auto;
+  display: flex; overflow-x: auto;
   font-family: var(--font-code); font-size: 13px; color: var(--ink-soft);
 }
+/* 中央寄せは justify-content ではなく margin:auto で行う。
+   justify-content:center は図が箱より広いとき左側のはみ出しがスクロールで
+   到達できなくなり、図の左半分が永久に見えなくなる。 */
+pre.mermaid > svg { margin: auto; max-width: 100%; height: auto; }
 pre.code {
   font-family: var(--font-code); font-size: 13px; line-height: 1.75;
   background: var(--stage); color: #E7EEF5;
@@ -140,6 +146,7 @@ pre.code .kw { color: #E7A31C; }
 pre.code .st { color: #7FC9A0; }
 code.inline { font-family: var(--font-code); font-size: .88em; background: #E1E9F2; border-radius: 5px; padding: 1px 7px; }
 
+.tablescroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 18px 0; }
 th { background: #E6EDF5; text-align: left; font-weight: 700; }
 th, td { padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -158,14 +165,25 @@ figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-so
 .sw { width: 30px; height: 30px; border-radius: 6px; border: 1px solid rgba(0,0,0,.15); }
 
 @media (max-width: 920px) {
-  .layout { grid-template-columns: 1fr; gap: 26px; padding-top: 20px; }
-  nav.toc { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0; }
+  /* minmax(0, 1fr) + nav.toc の min-width:0 が必須。
+     素の 1fr は「中身の min-content 以上」を暗黙の下限に持つため、横並びになった
+     目次リンクの合計幅（約1900px）まで列が広がり、同じ列にいる main もろとも
+     画面幅を突き破って本文が切れる。 */
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 26px; padding-top: 20px; }
+  nav.toc { position: sticky; top: 0; z-index: 10; min-width: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 0; }
+  /* 横長の図を画面幅に収めると 13.5px の文字が 3〜4px まで潰れて読めなくなる。
+     モバイルでは縮小せず原寸のまま、箱の中を横スクロールさせて読ませる。 */
+  pre.mermaid > svg { max-width: none; flex: none; }
   nav.toc .toc-title { display: none; }
   nav.toc .links { display: flex; overflow-x: auto; gap: 4px; padding-bottom: 4px; }
   nav.toc a { white-space: nowrap; }
-  .hero-inner { grid-template-columns: 1fr; }
-  .cubes { grid-template-columns: repeat(4, 50px); }
-  .grid2, .grid3 { grid-template-columns: 1fr; }
+  .hero-inner { grid-template-columns: minmax(0, 1fr); }
+  .hero-inner > *, .grid2 > *, .grid3 > * { min-width: 0; }
+  /* 320px 級の端末でも溢れないよう、上限つきの伸縮トラックにする。
+     SVG は width 属性の実寸ではなくトラック幅に合わせる。 */
+  .cubes { grid-template-columns: repeat(4, minmax(0, 50px)); }
+  .cubes svg { width: 100%; height: auto; }
+  .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cubes svg { animation: none; }
@@ -243,6 +261,7 @@ figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-so
   <p class="lede">コードを読む前に、まず触ってみるのがいちばんの近道です。「歩く操作」と「作る操作」の2系統があります。</p>
   <div class="callout"><b>🎮 ブラウザで遊ぶ</b><p><a href="https://babylonjs.com/lite-demos/demo-sandblox.html" target="_blank" rel="noopener">babylonjs.com のライブデモを開く →</a>（WebGPU 対応ブラウザが必要です）</p></div>
   <h3>歩く（キャラクター操作）</h3>
+  <div class="tablescroll">
   <table>
     <tr><th style="width:42%">操作</th><th>すること</th></tr>
     <tr><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> / <kbd>↑</kbd> <kbd>↓</kbd></td><td>前後左右に移動（カメラの向きが「前」・速さ16 studs/秒）</td></tr>
@@ -251,7 +270,9 @@ figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-so
     <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>カメラを左右に旋回（キーでも回せる）</td></tr>
     <tr><td>マウスホイール</td><td>ズームイン／アウト（半径 1〜50 studs）</td></tr>
   </table>
+  </div>
   <h3>作る（ビルドツール）</h3>
+  <div class="tablescroll">
   <table>
     <tr><th style="width:42%">操作</th><th>すること</th></tr>
     <tr><td><kbd>1</kbd> 移動 / <kbd>2</kbd> 複製 / <kbd>3</kbd> リサイズ</td><td>下部ツールバーのツールを選ぶ（<kbd>4</kbd> 削除 / <kbd>5</kbd> ペイント）</td></tr>
@@ -259,6 +280,7 @@ figure.fig figcaption { text-align: center; font-size: 13px; color: var(--ink-so
     <tr><td>ドラッグ中の <kbd>R</kbd> / <kbd>T</kbd></td><td>掴んだブロックを90°回転（R＝ヨー／T＝ピッチ）</td></tr>
     <tr><td>Export / Import map</td><td>作った世界を <code class="inline">map.json</code> に書き出し／読み込み</td></tr>
   </table>
+  </div>
   <div class="callout blue"><b>💡 グリッドは1スタッド刻み</b><p>ブロックは常に1スタッド単位でピタッと吸着します。しかも「偶数サイズなら整数の中心、奇数サイズなら半整数の中心」に合わせるので、幅の違うブロックでもズレずに積めます。土台の外（±256 studs）には出られません。</p></div>
 </section>
 
@@ -344,6 +366,7 @@ flowchart TD
   <h2><svg viewBox="0 0 100 116" width="26" aria-hidden="true"><g stroke="#0F2233" stroke-opacity=".25" stroke-width="3" stroke-linejoin="round"><polygon points="50,2 97,29 50,56 3,29" fill="#78C078"/><polygon points="3,29 50,56 50,112 3,85" fill="#4B974B"/><polygon points="97,29 50,56 50,112 97,85" fill="#326232"/></g><g fill="#B4DEB4"><ellipse cx="42" cy="22" rx="5" ry="2.5"/><ellipse cx="58" cy="29" rx="5" ry="2.5"/></g></svg>パーツという単位</h2>
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/part.ts" target="_blank" rel="noopener"><code class="inline">part.ts</code></a>。この世界にあるものは、キャラクターと空をのぞいて<b>全部これ</b>です。</p>
   <p><code class="inline">Part</code> が持つのは、大きさ <code class="inline">size</code>・位置 <code class="inline">position</code>・回転 <code class="inline">rotation</code>（クォータニオン）・色 <code class="inline">color</code>・ロック状態 <code class="inline">locked</code> だけ。あらゆる変更は必ず <code class="inline">setSize</code> / <code class="inline">setPosition</code> / <code class="inline">rotate90</code> / <code class="inline">setColor</code> といった専用の入口を通り、その中で「描画器に新しい姿を書き込む」「変更を通知する」の2つを確実に行います。データと表示がズレない、いちばん基本の作法です。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>性質</th><th>値・ふるまい</th></tr>
     <tr><td>デフォルトの大きさ</td><td><code class="inline">[2, 1, 1]</code>（横長ブロック1個）</td></tr>
@@ -353,6 +376,7 @@ flowchart TD
     <tr><td>ベースプレート</td><td><code class="inline">512×16×512</code>、上面が高さ0、<code class="inline">locked: true</code></td></tr>
     <tr><td>当たり判定</td><td><code class="inline">getAABB()</code> で世界座標の直方体を返す（90°刻みなので厳密）</td></tr>
   </table>
+  </div>
   <p>生まれるとき Part は、描画器に「1枠ください」と <code class="inline">allocInstance</code> で場所を確保し、<code class="inline">workspace</code>（台帳）に自分を登録します。消えるとき（<code class="inline">destroy</code>）は逆に、枠を返し台帳から抜けます。<b>この登録・解除の対称性</b>が、何百個のブロックを破綻なく出し入れできる秘密です。</p>
   <div class="callout"><b>🔒 ロックの意味</b><p>ベースプレートは <code class="inline">locked: true</code>。ロックされたパーツはクリックの対象にならず（＝ツールで動かせない）、セーブにも含まれません。でも当たり判定には残るので、その上をちゃんと歩けます。「触れないけど、そこにある」を1つのフラグで表しています。</p></div>
 </section>
@@ -363,12 +387,14 @@ flowchart TD
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/part-renderer.ts" target="_blank" rel="noopener"><code class="inline">part-renderer.ts</code></a>（334行）。何百個のブロックを、たった数回の描画命令で出す心臓部です。</p>
   <p>コツは <b>thin instancing</b>。単位立方体のメッシュを1つだけ用意し、それを「位置・回転・大きさ」の行列と「色」を差し替えながら大量に複製します。ブロックが100個あっても、送るのは100個ぶんの行列と色の配列だけ。描画命令の数はブロック数に左右されません。</p>
   <p>このデモは用途別に<b>3つのプール</b>を分けています。混ぜないことで影の計算が破綻しないよう工夫しています。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>プール</th><th>用途</th></tr>
     <tr><td><code class="inline">caster</code></td><td>ふつうのブロック。影を落とし、影を受ける</td></tr>
     <tr><td><code class="inline">receiver</code></td><td>ベースプレート専用。影を受けるだけ（巨大なので影の範囲計算から隔離）</td></tr>
     <tr><td><code class="inline">wedge</code></td><td>斜面ブロック（スタッドなし）。専用メッシュ</td></tr>
   </table>
+  </div>
   <h3>アルファ値に「面の向き」を隠す</h3>
   <p>各インスタンスは <b>16個の行列＋RGBAの色</b>を持ちます。ここで面白いのが、色の<b>アルファ（A）は透明度ではなく「どの面が上か」を表す</b>点。<code class="inline">(面番号 + 0.5) / 8</code> という式でこっそり埋め込み、シェーダ側がこれを読んでスタッドを描く面を決めます（番号6＝スタッドなし）。使っていないチャンネルに情報を相乗りさせる、賢いパッキングです。</p>
   <pre class="code"><span class="cm">// 上向きの面を、色のアルファに符号化して忍ばせる</span>
@@ -383,6 +409,7 @@ alpha = (faceIndex + <span class="st">0.5</span>) / <span class="st">8</span>;</
   <h2><svg viewBox="0 0 100 116" width="26" aria-hidden="true"><g stroke="#0F2233" stroke-opacity=".25" stroke-width="3" stroke-linejoin="round"><polygon points="50,2 97,29 50,56 3,29" fill="#EEA968"/><polygon points="3,29 50,56 50,112 3,85" fill="#DA8541"/><polygon points="97,29 50,56 50,112 97,85" fill="#A85F26"/></g><g fill="#F6D3AF"><ellipse cx="42" cy="22" rx="5" ry="2.5"/><ellipse cx="58" cy="29" rx="5" ry="2.5"/></g></svg>スタッドの質感</h2>
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/stud-texture.ts" target="_blank" rel="noopener"><code class="inline">stud-texture.ts</code></a> と <a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/stud-material-plugin.ts" target="_blank" rel="noopener"><code class="inline">stud-material-plugin.ts</code></a>。あの「丸い突起」を、テクスチャ1枚とシェーダで作ります。</p>
   <p>まず <code class="inline">stud-texture.ts</code> が、突起1個ぶんの小さなタイル（<code class="inline">64×64</code> ピクセル）を<b>コードで描き起こします</b>。丸角四角の SDF（符号付き距離関数）から「高さの地図」を作り、そこから2枚を生成——平らな面よりわずかに明るいグレーの<b>色テクスチャ</b>（下地の明るさ 0.82／突起の頂上 1.0）と、傾きを表す<b>ノーマルマップ</b>。継ぎ目なく敷き詰められるよう、端は反対側を参照して計算しています。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>定数</th><th>意味</th></tr>
     <tr><td><code class="inline">TILE_PX = 64</code></td><td>スタッド1個のタイル解像度</td></tr>
@@ -391,6 +418,7 @@ alpha = (faceIndex + <span class="st">0.5</span>) / <span class="st">8</span>;</
     <tr><td><code class="inline">BEVEL_PX = 2</code></td><td>ふちの立ち上がりの鋭さ</td></tr>
     <tr><td><code class="inline">NORMAL_STRENGTH = 8.0</code></td><td>ノーマルマップの陰影の強さ</td></tr>
   </table>
+  </div>
   <p>次に <code class="inline">stud-material-plugin.ts</code> が、共有マテリアルの標準シェーダに WGSL の断片を差し込みます（マテリアルプラグイン）。第7章でアルファに隠した「上向きの面番号」をここで復号し、その面が本当に上を向いているか（法線との内積が <code class="inline">0.995</code> 以上か）を確かめて、スタッドの色と法線を合成。<b>90°刻み回転なので、面が必ずワールドの軸に一致する</b>——だから面ごとの向きのテーブルが正確に効きます。ブロックを倒せばスタッドも一緒に横を向きます。</p>
   <div class="callout"><b>🧠 なぜ上面だけ？</b><p>実物のブロックも突起は上面だけ。全面に描くと積んだとき突起がめり込んで見えます。「その部品のローカルな“上”」1面にだけ描くことで、回転しても積んでも自然に見えるわけです。</p></div>
 </section>
@@ -399,6 +427,7 @@ alpha = (faceIndex + <span class="st">0.5</span>) / <span class="st">8</span>;</
   <p class="ch">第9章</p>
   <h2><svg viewBox="0 0 100 116" width="26" aria-hidden="true"><g stroke="#0F2233" stroke-opacity=".25" stroke-width="3" stroke-linejoin="round"><polygon points="50,2 97,29 50,56 3,29" fill="#7FC0F7"/><polygon points="3,29 50,56 50,112 3,85" fill="#4E9AD6"/><polygon points="97,29 50,56 50,112 97,85" fill="#2E6FA8"/></g><g fill="#BFE0FB"><ellipse cx="42" cy="22" rx="5" ry="2.5"/><ellipse cx="58" cy="29" rx="5" ry="2.5"/></g></svg>光と空</h2>
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/lighting.ts" target="_blank" rel="noopener"><code class="inline">lighting.ts</code></a> と <a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/world.ts" target="_blank" rel="noopener"><code class="inline">world.ts</code></a>。晴れた屋外の空気感を、2灯＋空でつくります。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>要素</th><th>設定のねらい</th></tr>
     <tr><td>環境光（ヘミスフェリック）</td><td>上向き、強さ <code class="inline">0.8</code>。空の色 <code class="inline">[1.0, 0.9, 0.75]</code>・地の色 <code class="inline">[0.3, 0.35, 0.45]</code> で全体を沈ませない</td></tr>
@@ -407,6 +436,7 @@ alpha = (faceIndex + <span class="st">0.5</span>) / <span class="st">8</span>;</
     <tr><td>空（スカイボックス）</td><td><code class="inline">TropicalSunnyDay</code> の6面画像、サイズ <code class="inline">10000</code></td></tr>
     <tr><td>背景クリア色</td><td><code class="inline">(0.58, 0.79, 0.98)</code> の水色。空とスカイボックスがなじむ</td></tr>
   </table>
+  </div>
   <p>影は動く世界に合わせて<b>毎フレーム描き直す</b>設定です（<code class="inline">forceRefreshEveryFrame</code>）。誰がその影を落とすかは <code class="inline">setShadowCasters</code> で登録——キャラクターの全メッシュと、ブロック用・斜面用の描画メッシュが対象です。巨大なベースプレートを影の“落とす側”から外しているのは、それを入れると影の範囲が広がりすぎて解像度が無駄になるからです。</p>
 </section>
 
@@ -415,6 +445,7 @@ alpha = (faceIndex + <span class="st">0.5</span>) / <span class="st">8</span>;</
   <h2><svg viewBox="0 0 100 116" width="26" aria-hidden="true"><g stroke="#0F2233" stroke-opacity=".25" stroke-width="3" stroke-linejoin="round"><polygon points="50,2 97,29 50,56 3,29" fill="#F7D860"/><polygon points="3,29 50,56 50,112 3,85" fill="#E7A31C"/><polygon points="97,29 50,56 50,112 97,85" fill="#B07A0C"/></g><g fill="#FCEBA6"><ellipse cx="42" cy="22" rx="5" ry="2.5"/><ellipse cx="58" cy="29" rx="5" ry="2.5"/></g></svg>ブロック人間</h2>
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/character.ts" target="_blank" rel="noopener"><code class="inline">character.ts</code></a>（647行・最大のファイル）。あの四角い人形を、角を丸めた箱と円柱だけで組み立てます。</p>
   <p>このファイルは<b>「形を作るだけ」</b>で、動きは一切持ちません。土台（<code class="inline">root</code>）は足元＝高さ0にあり、そこから各パーツを積み上げます。腕と脚は「ピボット（回転の支点）」からぶら下げ、少し下にずらして取り付けることで、肩・股から振り出せるようにしています。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>パーツ</th><th>寸法・位置</th></tr>
     <tr><td>胴（シャツ）</td><td>箱 <code class="inline">2×2×1</code>、位置 <code class="inline">(0, 3, 0)</code></td></tr>
@@ -423,6 +454,7 @@ alpha = (faceIndex + <span class="st">0.5</span>) / <span class="st">8</span>;</
     <tr><td>頭</td><td>丸めた円柱、位置 <code class="inline">(0, 4.5, 0)</code>。顔テクスチャ付き</td></tr>
     <tr><td>肌の色</td><td><code class="inline">[0.96, 0.8, 0.19]</code>（“ヌーブ”イエロー）</td></tr>
   </table>
+  </div>
   <p>顔は <code class="inline">128×128</code> のキャンバスにコードで描いた<b>笑顔テクスチャ</b>。白を透明に抜き、黒で目（楕円）と口（二次曲線のスマイル）を描き、頭の正面に貼ります。すべての箱・円柱は角を <code class="inline">bevelRadius 0.05</code> でわずかに丸め、輪郭にやわらかい光の線を出しています。</p>
 </section>
 
@@ -452,12 +484,14 @@ flowchart LR
   <h2><svg viewBox="0 0 100 116" width="26" aria-hidden="true"><g stroke="#0F2233" stroke-opacity=".25" stroke-width="3" stroke-linejoin="round"><polygon points="50,2 97,29 50,56 3,29" fill="#9B63AC"/><polygon points="3,29 50,56 50,112 3,85" fill="#6B327C"/><polygon points="97,29 50,56 50,112 97,85" fill="#4B2258"/></g><g fill="#CDAAD8"><ellipse cx="42" cy="22" rx="5" ry="2.5"/><ellipse cx="58" cy="29" rx="5" ry="2.5"/></g></svg>手足のアニメ</h2>
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/animation-controller.ts" target="_blank" rel="noopener"><code class="inline">animation-controller.ts</code></a>。3つの動きを<b>コードだけ</b>で作り、なめらかに切り替えます。</p>
   <p>アニメの正体は、腕・脚のピボットを X 軸まわりに回すだけの<b>手作りクリップ</b>。外部のモーションデータは使いません。状態はキーを押した／離した・跳んだ・着地したといった<b>イベントで切り替わり</b>、切り替わるたびに <code class="inline">150ms</code> かけて前の動きへブレンド（クロスフェード）します。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>状態</th><th>中身</th></tr>
     <tr><td><code class="inline">rest</code>（待機）</td><td>60フレームのループ。腕を <code class="inline">±0.044</code> rad でごくわずかに揺らす</td></tr>
     <tr><td><code class="inline">walk</code>（歩き）</td><td>20フレームのループ。腕・脚を <code class="inline">±π/5</code> で交互に振る（腕は同じ側の脚と逆位相）</td></tr>
     <tr><td><code class="inline">jump</code>（跳躍）</td><td>ループなし。両腕を <code class="inline">-π×0.98</code> まで一気に上げる</td></tr>
   </table>
+  </div>
   <p>「歩き→待機」「待機/歩き→跳躍」「跳躍→着地」の遷移は、キーの状態を毎フレーム調べるのではなく、物理側や入力側が投げる<b>イベントに反応</b>する形。ポーリングではなくイベント駆動なので、状態のとり違いが起きにくい素直な作りです。</p>
 </section>
 
@@ -466,6 +500,7 @@ flowchart LR
   <h2><svg viewBox="0 0 100 116" width="26" aria-hidden="true"><g stroke="#0F2233" stroke-opacity=".25" stroke-width="3" stroke-linejoin="round"><polygon points="50,2 97,29 50,56 3,29" fill="#EEA968"/><polygon points="3,29 50,56 50,112 3,85" fill="#DA8541"/><polygon points="97,29 50,56 50,112 97,85" fill="#A85F26"/></g><g fill="#F6D3AF"><ellipse cx="42" cy="22" rx="5" ry="2.5"/><ellipse cx="58" cy="29" rx="5" ry="2.5"/></g></svg>5つのツール</h2>
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/toolbar.ts" target="_blank" rel="noopener"><code class="inline">toolbar.ts</code></a> と <a href="https://github.com/BabylonJS/Babylon-Lite/tree/master/lab/lite/src/demos/sandblox/tools" target="_blank" rel="noopener"><code class="inline">tools/</code></a> フォルダ。作る道具は、画面下のボタンと数字キーで切り替えます。</p>
   <p>要は <a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/tools/tool-manager.ts" target="_blank" rel="noopener"><code class="inline">tool-manager.ts</code></a>。「必ず1つだけ有効」を守るため、切り替え時はまず<b>古いツールを止めてから</b>新しいツールを起動します。各ツールは <code class="inline">activate()</code> / <code class="inline">deactivate()</code> だけを持つ最小の約束（<code class="inline">Tool</code> インターフェース）で、共有の道具箱（マウス・ドラッガー・選択枠・音）を受け取ります。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>キー</th><th>ツール</th><th>すること</th></tr>
     <tr><td><kbd>1</kbd></td><td>移動 Move</td><td>掴んで、面に沿ってドラッグ。1スタッド刻みで吸着</td></tr>
@@ -474,6 +509,7 @@ flowchart LR
     <tr><td><kbd>4</kbd></td><td>削除 Delete</td><td>クリックで消去。爆発音。ロック（土台）は消えない</td></tr>
     <tr><td><kbd>5</kbd></td><td>ペイント Paint</td><td>14色パレットから選んで塗る。ホバー中は枠が色見本に</td></tr>
   </table>
+  </div>
   <p>ツールバーは <kbd>1</kbd>〜<kbd>5</kbd> で選択、<kbd>Esc</kbd> で解除。同じボタンをもう一度押すと解除になります。ボタンは <code class="inline">click</code> ではなく <code class="inline">mousedown</code> で反応し <code class="inline">preventDefault</code> する——こうしてキャンバスからフォーカスを奪わないので、ツールを持ったままでも WASD で歩けます。</p>
   <h3>14色の「クラシック」パレット</h3>
   <p>ペイントの色は、あの積み木でおなじみの定番14色。<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/tools/paint-tool.ts" target="_blank" rel="noopener"><code class="inline">paint-tool.ts</code></a> に定数として並んでいます。</p>
@@ -502,6 +538,7 @@ flowchart LR
   <p>核は <code class="inline">mouse.ts</code>——ツール用マウス操作の<b>唯一の窓口</b>です。マウスが動くたびに画面の点から3Dの光線を作り（<code class="inline">ray-helpers.ts</code>、reverse-Z 前提のアンプロジェクト）、台帳にレイキャストして「今どのパーツ・どの面・空間のどこ」を指しているかを更新。その結果を、登録された各ハンドラへ<b>「消費できるイベント」</b>として順に配ります。誰かが <code class="inline">consumed</code> を立てたら、そこで配布は止まります。</p>
   <div class="callout blue"><b>🎯 ハンドルが一番に手を挙げる</b><p>リサイズ用の6個のボール（<code class="inline">handles.ts</code>）は、どのツールよりも<b>先に</b>マウスへ登録されます。だからボールを掴んだクリックはハンドルが「消費」し、ツールには届きません。おかげで、平地のクリックは選択、ボールのクリックはリサイズ、と自然に切り分けられます。</p></div>
   <p>掴んで動かす部分は <code class="inline">dragger.ts</code> が担当（移動ツールと複製ツールが共用）。カーソル下の面にブロックを吸い付かせ、<b>1スタッドのグリッド</b>にスナップし、土台の外（±256）へは出さない。ドラッグ中に <kbd>R</kbd> / <kbd>T</kbd> で90°回して置き直せます。選択中のブロックを囲む<b>青い枠線</b>（<code class="inline">selection-box.ts</code>、12本の辺）も、これらのツールが共通で使う目印です。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>部品</th><th>役割・数値</th></tr>
     <tr><td><code class="inline">mouse.ts</code></td><td>ピッキングの窓口。ロックされたパーツは対象外</td></tr>
@@ -510,6 +547,7 @@ flowchart LR
     <tr><td><code class="inline">handles.ts</code></td><td>面ごとの6個のボール（径 0.9・隙間 1.0）。1スタッド刻みでドラッグ量を発火</td></tr>
     <tr><td><code class="inline">selection-box.ts</code></td><td>選択枠（12辺・厚み 0.12）。ツールごとに色が変わる</td></tr>
   </table>
+  </div>
 </section>
 
 <section id="sound">
@@ -517,6 +555,7 @@ flowchart LR
   <h2><svg viewBox="0 0 100 116" width="26" aria-hidden="true"><g stroke="#0F2233" stroke-opacity=".25" stroke-width="3" stroke-linejoin="round"><polygon points="50,2 97,29 50,56 3,29" fill="#9B63AC"/><polygon points="3,29 50,56 50,112 3,85" fill="#6B327C"/><polygon points="97,29 50,56 50,112 97,85" fill="#4B2258"/></g><g fill="#CDAAD8"><ellipse cx="42" cy="22" rx="5" ry="2.5"/><ellipse cx="58" cy="29" rx="5" ry="2.5"/></g></svg>音の合成</h2>
   <p class="lede">担当：<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/sounds.ts" target="_blank" rel="noopener"><code class="inline">sounds.ts</code></a>（247行）。効果音は<b>1つも音声ファイルを使わず</b>、WebAudio でその場合成します。</p>
   <p><code class="inline">AudioContext</code> は最初に音を鳴らす瞬間に遅延生成し、WebAudio が使えない環境（ヘッドレステスト等）では静かに何もしません。波形はサイン波やノイズを、フィルタと音量エンベロープで加工して作ります。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>音</th><th>作り方（抜粋）</th></tr>
     <tr><td>複製のポン</td><td>915Hz と 935Hz のわずかにずれたサイン波2本＋余韻のエコー</td></tr>
@@ -525,6 +564,7 @@ flowchart LR
     <tr><td>足音</td><td>強弱パターン <code class="inline">[1,3,3,2,3,2]</code> を巡回。毎回ランダムに揺らす</td></tr>
     <tr><td>ジャンプ</td><td>バンドパスのノイズを 380→780Hz へ掃引した“シュッ”</td></tr>
   </table>
+  </div>
   <p>足音は歩きクリップに合わせ、着地している間だけ <code class="inline">1/3</code> 秒ごとに再生。<code class="inline">[1,3,3,2,3,2]</code> という強弱の並びで、単調にならない歩きのリズムを作っています。</p>
 </section>
 
@@ -563,6 +603,7 @@ flowchart LR
   <p class="ch">第18章</p>
   <h2><svg viewBox="0 0 100 100" width="26" aria-hidden="true"><rect x="6" y="6" width="88" height="88" rx="8" fill="#17222E" stroke="#0F2233" stroke-width="4"/><g stroke="#4E9AD6" stroke-width="5" stroke-linecap="round"><line x1="26" y1="32" x2="74" y2="32"/><line x1="26" y1="50" x2="74" y2="50"/><line x1="26" y1="68" x2="60" y2="68"/></g></svg>ファイル一覧（全35ファイル）</h2>
   <p class="lede">コードリーディングのおともに。行数は <code class="inline">master</code> ブランチのソース実測値です。<a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/character.ts" target="_blank" rel="noopener"><code class="inline">character.ts</code></a> が最大で、合計およそ5,293行。</p>
+  <div class="tablescroll">
   <table>
     <tr><th>ファイル</th><th style="width:12%">行数</th><th>やくわり</th></tr>
     <tr class="gh"><td colspan="3" style="background:var(--stage); color:#E7EEF5">エントリ</td></tr>
@@ -608,6 +649,7 @@ flowchart LR
     <tr><td><a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/world-io.ts" target="_blank" rel="noopener"><code class="inline">world-io.ts</code></a></td><td class="num">88</td><td>唯一の保存フォーマット（version 1）。防御的な読み込み</td></tr>
     <tr><td><a href="https://github.com/BabylonJS/Babylon-Lite/blob/master/lab/lite/src/demos/sandblox/leaderboard.ts" target="_blank" rel="noopener"><code class="inline">leaderboard.ts</code></a></td><td class="num">75</td><td>右上の飾りのスコア表（Builder 1000〜9999／スコア0）</td></tr>
   </table>
+  </div>
   <p style="font-size:13px;color:var(--ink-soft)">行数は <code class="inline">master</code> ブランチ（2026年時点）のソース実測値です。合計およそ5,293行（35ファイル）。README を含めると36ファイル。</p>
 </section>
 
@@ -653,6 +695,17 @@ try {
     try { await document.fonts.ready; } catch (_) {}
   }
   await mermaid.run({ querySelector: 'pre.mermaid' });
+  // mermaid は SVG に width="100%" と style="max-width:○○px" を直接書き込む。
+  // このままだと狭い画面で図が丸ごと縮小され、13.5px の文字が3〜4pxまで潰れて読めない。
+  // viewBox の原寸を width/height に戻し、「縮めるか横スクロールさせるか」は CSS に委ねる。
+  // （flowchart の useMaxWidth:false は mermaid 11 では効かないため、ここで打ち消す）
+  for (const svg of document.querySelectorAll('pre.mermaid > svg')) {
+    const vb = svg.viewBox.baseVal;
+    if (!vb || !vb.width) continue;
+    svg.style.removeProperty('max-width');
+    svg.setAttribute('width', Math.ceil(vb.width));
+    svg.setAttribute('height', Math.ceil(vb.height));
+  }
 } catch (e) {
   console.error('mermaid の読み込みに失敗しました（オフラインの可能性）:', e);
 }
